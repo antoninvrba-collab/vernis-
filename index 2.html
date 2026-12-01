@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vernisáž – program a plán školy</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1d1d1f;--mut:#6b6b70;--ac:#c2410c;--room:#fff;--ln:#8a8577;--cor:#ece8df;--btn:#e7e3da;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--card:#222226;--tx:#f1f0ee;--mut:#9a9aa2;--ac:#fb923c;--room:#2a2a2f;--ln:#7a7a80;--cor:#1f1f23;--btn:#2e2e34}}
+:root[data-theme="dark"]{--bg:#17171a;--card:#222226;--tx:#f1f0ee;--mut:#9a9aa2;--ac:#fb923c;--room:#2a2a2f;--ln:#7a7a80;--cor:#1f1f23;--btn:#2e2e34}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding:16px 14px 40px}
+h1{margin:0;font-size:1.4rem}
+h2{margin:24px 0 8px;font-size:1.05rem}
+h3{margin:0 0 6px;font-size:1rem}
+.s,.st{margin:4px 0 0;color:var(--mut);font-size:.9rem}
+.list{display:flex;flex-direction:column;gap:8px}
+.ev{width:100%;text-align:left;background:var(--card);color:var(--tx);border:2px solid transparent;border-radius:12px;padding:12px;font:inherit;cursor:pointer;display:block}
+.ev.on{border-color:var(--ac)}
+.ev .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ev time{color:var(--ac);font-weight:700;font-size:1.05rem}
+.ev .pl{color:var(--mut);font-size:.85rem;text-align:right}
+.ev .nm{font-weight:600;margin-top:2px}
+.ds{color:var(--mut);font-size:.9rem;margin-top:2px}
+.ad{display:flex;gap:6px;margin:6px 0 0}
+.btn{font:inherit;font-size:.9rem;border:0;border-radius:8px;padding:8px 12px;background:var(--btn);color:var(--tx);cursor:pointer}
+.btn.p{background:var(--ac);color:#fff}
+.card{background:var(--card);border-radius:12px;padding:12px}
+.fld{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:.9rem;color:var(--mut)}
+.fld input,.fld select,.fld textarea{font:inherit;font-size:16px;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:8px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.map{background:var(--card);border-radius:12px;padding:8px}
+svg{width:100%;height:auto;display:block}
+.bld{fill:none;stroke:var(--ln);stroke-width:1.6}
+.cor{fill:var(--cor)}
+.room{fill:var(--room);stroke:var(--ln);stroke-width:.8;cursor:pointer}
+.room.has{stroke:var(--ac);stroke-width:1.2}
+.room.on{fill:var(--ac);fill-opacity:.25;stroke:var(--ac);stroke-width:1.8}
+.lb{fill:var(--tx);font-size:4.6px;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+.cl{fill:var(--mut);font-size:4px;text-anchor:middle;pointer-events:none}
+.path{fill:none;stroke:var(--ac);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:4 3;pointer-events:none;animation:d 1s linear infinite}
+@keyframes d{to{stroke-dashoffset:-14}}
+.pin{fill:var(--ac)}
+#det{margin-top:10px;background:var(--card);border-radius:12px;padding:12px;min-height:44px}
+#det .r{padding:8px 0;border-top:1px solid var(--ln)}
+#det .r:first-of-type{border-top:0}
+#det .r b{color:var(--ac)}
+
+</style>
+</head>
+<body>
+<main>
+<h1>Vernisáž</h1>
+<p class="s">Klepni na akci (ukáže se místo v plánku) nebo na místnost (ukáže se program v ní).</p>
+<h2>Program</h2>
+<div id="prog" class="list"></div>
+<h2>Plán školy</h2>
+<div class="map"><svg id="svg" viewBox="-14 -6 182 1180" role="img" aria-label="Plán školy"></svg></div>
+<div id="det"><p class="st">Klepni na místnost v plánu a uvidíš, co se v ní kdy děje.</p></div>
+</main>
+<script>
+var EVENTS=[
+ {t:'16:00',n:'Slavnostní zahájení',r:'recepce',d:'Přivítání hostů a úvodní slovo.'},
+ {t:'16:30',n:'Výstava žákovských prací',r:'druz-hala',d:'Obrazy, fotografie a projekty žáků.'},
+ {t:'17:00',n:'Hudební vystoupení',r:'druz-herna',d:'Školní orchestr a pěvecký sbor.'},
+ {t:'17:30',n:'Ukázky z výuky',r:'nebeska',d:'Krátké ukázky hodin a pokusů.'},
+ {t:'18:00',n:'Občerstvení',r:'jidelna',d:'Drobné pohoštění a nápoje.'},
+ {t:'18:30',n:'Prohlídka tříd',r:'pomerancova',d:'Žáci provedou návštěvníky po třídách.'}
+];
+// ===== ÚPRAVY: místnosti =====
+var ROOMS=[
+ ['vydejna','Výdejna','t',0,68],
+ ['tu-druziny','Toalety u družiny','t',158,213],
+ ['druz-herna','Družinová herna','t',213,308],
+ ['atelier','Atelier','t',308,368],
+ ['pomerancova','Pomerančová','t',368,435],
+ ['morska','Mořská','t',435,498],
+ ['rubinova','Rubínová','t',498,613],
+ ['satna2','Šatna II','t',613,673],
+ ['satna1','Šatna I','t',673,738],
+ ['zadveri','Zádveří','t',738,793],
+ ['malinova','Malinová','t',793,888],
+ ['mechova','Mechová','t',888,983],
+ ['medova','Medová','t',983,1078],
+ ['kajuta','Kajuta / Můstek','t',1078,1163],
+ ['jidelna','Jídelna','b',0,121],
+ ['kuchynka','Kuchyňka','b',121,191],
+ ['druz-hala','Družinová hala','b',191,303],
+ ['tresnova','Třešňová','b',338,398],
+ ['toal-chlapci','Toalety chlapci','b',398,478],
+ ['nebeska','Nebeská','b',498,583],
+ ['hovorna','Hovorna','b',583,618],
+ ['limetkova','Limetková','b',618,678],
+ ['recepce','Recepce','b',678,788],
+ ['toal-divky','Toalety dívky','b',788,893],
+ ['citronova','Citronová','b',893,988],
+ ['serikova','Šeříková','b',988,1078],
+ ['muzeum','Muzeum','b',1078,1153]
+];
+var ENTRY_Y=766; // Hlavní vchod (u Zádveří)
+// ===== konec úprav =====
+var NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg');
+function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
+function h(tag,props,kids){var e=document.createElement(tag);for(var k in (props||{})){if(k==='on'){for(var ev in props.on)e.addEventListener(ev,props.on[ev])}else if(k==='cls')e.className=props[k];else e.setAttribute(k,props[k]);}(kids||[]).forEach(function(c){e.append(c)});return e}
+el('rect',{x:57,y:0,width:18,height:1163,class:'cor'});
+var lbl=el('text',{x:66,y:700,class:'cl',transform:'rotate(-90 66 700)'});lbl.textContent='chodba';
+var rooms={};
+ROOMS.forEach(function(r){
+ var id=r[0],name=r[1],side=r[2],y0=r[3],y1=r[4];
+ var x=side==='t'?76:1,w=side==='t'?77:55;
+ var box=el('rect',{x:x,y:y0+1,width:w,height:y1-y0-2,rx:2,class:'room'});
+ var cx=x+w/2,cy=(y0+y1)/2;
+ var t=el('text',{x:cx,y:cy,class:'lb'});t.textContent=name;
+ box.addEventListener('click',function(){activeEv=null;focusRoom(id,true)});
+ rooms[id]={id:id,name:name,el:box,cy:cy,door:side==='t'?75:57};
+});
+el('rect',{x:0,y:0,width:154,height:1163,class:'bld'});
+el('circle',{cx:159,cy:ENTRY_Y,r:3,class:'pin'});
+var en=el('text',{x:159,y:ENTRY_Y-6,class:'cl'});en.textContent='vchod';
+var pathEl=null,activeEv=null,selRoom=null,detailRoom=null;
+function sorted(){return EVENTS.slice().sort(function(a,b){return a.t.localeCompare(b.t)})}
+function route(r){
+ if(pathEl)pathEl.remove();
+ pathEl=el('path',{d:'M154 '+ENTRY_Y+' L66 '+ENTRY_Y+' L66 '+r.cy+' L'+r.door+' '+r.cy,class:'path'});
+}
+function paintRooms(){
+ Object.keys(rooms).forEach(function(id){
+  var has=EVENTS.some(function(e){return e.r===id});
+  rooms[id].el.setAttribute('class','room'+(has?' has':'')+(selRoom===id?' on':''));
+ });
+}
+function focusRoom(id,showPanel){
+ var r=rooms[id];if(!r)return;
+ selRoom=id;route(r);paintRooms();renderProgram();
+ if(showPanel){detailRoom=id;showDetail(r)}
+}
+function pickEvent(i){
+ var ev=sorted()[i];activeEv=i;focusRoom(ev.r,false);
+ document.querySelector('.map').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function showDetail(r){
+ var det=document.getElementById('det');det.replaceChildren();
+ det.append(h('h3',null,[r.name]));
+ var evs=sorted().filter(function(e){return e.r===r.id});
+ if(!evs.length)det.append(h('p',{cls:'st'},['V této místnosti zatím není žádný bod programu.']));
+ evs.forEach(function(e){det.append(h('div',{cls:'r'},[h('b',null,[e.t]),' ',e.n,h('div',{cls:'ds'},[e.d||''])]))});
+}
+function renderProgram(){
+ var list=document.getElementById('prog');list.replaceChildren();
+ sorted().forEach(function(ev,i){
+  var r=rooms[ev.r];
+  list.append(h('button',{cls:'ev'+(activeEv===i?' on':''),on:{click:function(){pickEvent(i)}}},[
+   h('div',{cls:'top'},[h('time',null,[ev.t]),h('span',{cls:'pl'},[r?r.name:''])]),
+   h('div',{cls:'nm'},[ev.n]),
+   h('div',{cls:'ds'},[ev.d||''])
+  ]));
+ });
+}
+renderProgram();paintRooms();
+</script>
+</body>
+</html>
